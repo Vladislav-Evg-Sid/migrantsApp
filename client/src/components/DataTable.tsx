@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import {
   Paper,
   TableContainer,
@@ -24,6 +24,7 @@ import {
 import InserterReferenceData from "./InserterReferenceData";
 import { tableColumnHider } from "./utils/tableColumnHider";
 import FilterRow from "./FilterRow";
+import { getFilterCellValue, type FilterValue } from "../types/filters";
 import { useNavigate } from "react-router-dom";
 import { ParticipantDataContext } from "../context/ParticipantContext";
 
@@ -82,20 +83,28 @@ export default function DataTable({
     setEditingData(null);
   };
 
-  const handleFilterData = (filters: string[]) => {
-    const cell2string = (cell: TableCellData): string => {
-      if (typeof cell === "object") {
-        return cell.name;
-      }
-      return String(cell);
-    };
+  const filterOptions = useMemo(
+    () => head.map(({ type }, index) =>
+      type === "multiple-select"
+        ? [...new Set(body.map(({ row }) => getFilterCellValue(row[index])))].sort(
+            (a, b) => a.localeCompare(b, "ru", { numeric: true }),
+          )
+        : [],
+    ),
+    [head, body],
+  );
+
+  const handleFilterData = (filters: FilterValue[]) => {
     let intermediateFilteredData = [...body];
     for (let i = 0; i < filters.length; i++) {
-      intermediateFilteredData = intermediateFilteredData.filter(({ row }) =>
-        cell2string(row[i] ?? "")
-          .toLowerCase()
-          .includes(filters[i]?.toLocaleLowerCase() ?? ""),
-      );
+      const filter = filters[i] ?? "";
+      intermediateFilteredData = intermediateFilteredData.filter(({ row }) => {
+        const value = getFilterCellValue(row[i]);
+        if (Array.isArray(filter)) {
+          return filter.length === 0 || filter.includes(value);
+        }
+        return value.toLowerCase().includes(filter.toLowerCase());
+      });
     }
     setViewTable(intermediateFilteredData);
     onVisibleRowsChange?.(intermediateFilteredData);
@@ -170,6 +179,7 @@ export default function DataTable({
             <FilterRow
               hideIdCol={hideIdCol}
               filters={head.map(({ type }) => type)}
+              options={filterOptions}
               onFilter={handleFilterData}
             />
             <TableRow key="header-row">

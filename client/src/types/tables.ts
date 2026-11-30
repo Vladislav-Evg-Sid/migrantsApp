@@ -20,6 +20,7 @@ export type ColumnTypes =
   | "email"
   | "date"
   | "boolean"
+  | "multiple-select"
   | ForeignKey[];
 
 export type TableCellData = string | number | ForeignKey;

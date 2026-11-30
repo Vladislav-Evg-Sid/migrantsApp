@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import {
   Button,
+  Box,
+  Chip,
+  MenuItem,
+  OutlinedInput,
+  Select,
   FormControlLabel,
   Radio,
   RadioGroup,
@@ -11,20 +16,23 @@ import {
 import { FilterAlt, FilterAltOff } from "@mui/icons-material";
 
 import type { ColumnTypes } from "../types/tables";
+import type { FilterValue } from "../types/filters";
 import { tableColumnHider } from "./utils/tableColumnHider";
 
 interface FilterRowProps {
   filters: ColumnTypes[];
   hideIdCol: boolean;
-  onFilter: (filters: string[]) => void;
+  options: string[][];
+  onFilter: (filters: FilterValue[]) => void;
 }
 
 export default function FilterRow({
   filters,
   hideIdCol,
+  options,
   onFilter,
 }: FilterRowProps) {
-  const [values, setValues] = useState<string[]>(
+  const [values, setValues] = useState<FilterValue[]>(
     Array(filters.length).fill(""),
   );
 
@@ -32,10 +40,10 @@ export default function FilterRow({
     setValues(Array(filters.length).fill(""));
   }, [filters.length]);
 
-  const setValue = (ind: number, value: string) => {
+  const setValue = (ind: number, value: FilterValue) => {
     if (typeof filters[ind] === "string") {
       if (filters[ind] === "number") {
-        if (!/^-?\d*$/.test(value)) {
+        if (typeof value !== "string" || !/^-?\d*$/.test(value)) {
           return;
         }
       }
@@ -54,6 +62,12 @@ export default function FilterRow({
   };
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (
+      event.defaultPrevented ||
+      event.nativeEvent.isComposing ||
+      (event.target instanceof HTMLElement &&
+        event.target.getAttribute("aria-expanded") === "true")
+    ) return;
     if (event.key === "Enter") {
       event.preventDefault();
       onFilter(values);
@@ -88,7 +102,7 @@ export default function FilterRow({
               <RadioGroup
                 value={values[index] ?? ""}
                 onChange={(event) => setValue(index, event.target.value)}
-                name="radio-buttons-group"
+                name={`filter-boolean-${index}`}
                 sx={{ gap: 0 }}
               >
                 <FormControlLabel
@@ -110,6 +124,67 @@ export default function FilterRow({
                   sx={{ my: 0 }}
                 />
               </RadioGroup>
+            ) : filter === "multiple-select" ? (
+              <Select<string[]>
+                multiple
+                displayEmpty
+                value={Array.isArray(values[index]) ? values[index] : []}
+                onChange={(event) => {
+                  const selected = event.target.value;
+                  setValue(
+                    index,
+                    typeof selected === "string" ? selected.split(",") : selected,
+                  );
+                }}
+                input={<OutlinedInput />}
+                inputProps={{ "aria-label": "Выберите значения фильтра" }}
+                renderValue={(selected) => (
+                  selected.length === 0 ? (
+                    <Box component="span" sx={{ color: "text.secondary" }}>
+                      Все
+                    </Box>
+                  ) : (
+                    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
+                      {selected.map((value) => (
+                        <Chip
+                          key={value}
+                          label={value || "Не указано"}
+                          size="small"
+                          sx={{ maxWidth: "100%" }}
+                        />
+                      ))}
+                    </Box>
+                  )
+                )}
+                MenuProps={{
+                  onKeyDown: (event) => event.stopPropagation(),
+                  slotProps: {
+                    paper: {
+                      sx: { maxHeight: 48 * 4.5 + 8, maxWidth: "90vw" },
+                    },
+                  },
+                }}
+                sx={{ minHeight: 56, textAlign: "left" }}
+                fullWidth
+              >
+                {(options[index] ?? []).map((option) => (
+                  <MenuItem
+                    key={option}
+                    value={option}
+                    sx={{
+                      whiteSpace: "normal",
+                      overflowWrap: "anywhere",
+                      fontWeight: Array.isArray(values[index]) &&
+                        values[index].includes(option) ? 600 : 400,
+                    }}
+                  >
+                    {option || "Не указано"}
+                  </MenuItem>
+                ))}
+                {!options[index]?.length && (
+                  <MenuItem disabled>Нет вариантов</MenuItem>
+                )}
+              </Select>
             ) : (
               <TextField
                 value={values[index] ?? ""}

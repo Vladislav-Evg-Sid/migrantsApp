@@ -8,7 +8,7 @@ export type SelectOption = {
   name: string;
 };
 
-export type ColumnType = "string" | "number" | "phone" | "email" | "date" | "boolean" | SelectOption[];
+export type ColumnType = "string" | "number" | "phone" | "email" | "date" | "boolean" | "multiple-select" | SelectOption[];
 
 export type TableCellData = string | number | boolean | null | ForeignKey;
 
